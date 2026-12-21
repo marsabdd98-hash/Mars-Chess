@@ -272,3 +272,261 @@
     if(step===cur.moves.length){success();return}
     busy=true;notice=20;draw();ui();
     const id=serial;
+        setTimeout(()=>{
+      if(serial!==id||expired())return;
+      if(!play(cur.moves[step++])){
+        busy=false;
+        ui();
+        text('warning',t(61));
+        return;
+      }
+      busy=false;
+      notice=64;
+      draw();
+      ui();
+    },230);
+  }
+
+  function tap(sq){
+    if(!cur||done||busy||expired())return;
+
+    const p=game.get(sq);
+
+    if(p&&p.color===side){
+      sel=sel===sq?null:sq;
+      draw();
+      return;
+    }
+
+    if(!sel)return;
+
+    const from=sel;
+
+    if(!game.moves({
+      square:from,
+      verbose:true
+    }).some(m=>m.to===sq)){
+      sel=null;
+      draw();
+      return;
+    }
+
+    if(game.get(from).type==='p'&&/[18]$/.test(sq)){
+      $('panel').innerHTML=
+        '<h3>'+t(43)+'</h3><div class="row">'+
+        [...'qrbn'].map(type=>
+          '<button data-p="'+type+'">'+
+          icon({type,color:side})+
+          '</button>'
+        ).join('')+'</div>';
+
+      $('sheet').hidden=false;
+
+      $('panel').querySelectorAll('button')
+        .forEach(el=>el.onclick=()=>{
+          $('sheet').hidden=true;
+          move(from,sq,el.dataset.p);
+        });
+
+    }else{
+      move(from,sq,'');
+    }
+  }
+
+  function expired(){
+    if(playing&&timed()&&Date.now()>=deadline){
+      endRound();
+      return true;
+    }
+    return false;
+  }
+
+  function tick(){
+    if(!playing||!timed()||expired())return;
+
+    const sec=Math.max(
+      0,
+      Math.ceil((deadline-Date.now())/1000)
+    );
+
+    text(
+      'clock',
+      Math.floor(sec/60)+':'+
+      String(sec%60).padStart(2,'0')
+    );
+  }
+
+  function startRound(){
+    if(!pool.length||playing)return;
+
+    pool=pool.slice();
+
+    for(let j=pool.length-1;j>0;j--){
+      const k=Math.floor(Math.random()*(j+1));
+      [pool[k],pool[j]]=[pool[j],pool[k]];
+    }
+
+    playing=true;
+    score=0;
+    finished=false;
+    i=0;
+
+    deadline=timed()?Date.now()+180000:0;
+
+    load();
+
+    if(timed()){
+      tick();
+      timer=setInterval(tick,200);
+    }
+  }
+
+  function endRound(){
+    clearInterval(timer);
+    serial++;
+    busy=false;
+    playing=false;
+    finished=true;
+    notice='';
+
+    $('sheet').hidden=true;
+
+    cur=game=null;
+
+    save();
+    ui();
+  }
+
+  $('board').onclick=e=>{
+    const b=e.target.closest('[data-sq]');
+
+    if(b)tap(b.dataset.sq);
+  };
+
+  $('modes').onclick=e=>{
+    const b=e.target.closest('[data-mode]');
+
+    if(!b||+b.dataset.mode===mode)return;
+
+    if(playing)endRound();
+
+    enter(+b.dataset.mode);
+  };
+
+  for(const id of ['deck','level']){
+    $(id).onchange=()=>{
+      s[id]=+$(id).value;
+      save();
+      enter(mode);
+    };
+  }
+
+  $('next').onclick=()=>{
+    if(!cur||busy||expired())return;
+
+    if(done){
+      next();
+    }else{
+      fail(true);
+    }
+  };
+
+  $('stop').onclick=endRound;
+
+  $('hint').onclick=()=>{
+    if(!cur||busy||done||challenge())return;
+
+    help++;
+    remember();
+
+    sel=cur.moves[step].slice(0,2);
+    notice=55;
+
+    save();
+    draw();
+    ui();
+  };
+
+  $('lang').onclick=()=>{
+    s.lang={
+      ru:'en',
+      en:'kz',
+      kz:'ru'
+    }[s.lang];
+
+    save();
+    ui();
+  };
+
+  function settings(){
+    $('sheet').hidden=false;
+
+    $('panel').innerHTML=
+      '<h3>'+t(30)+'</h3>'+
+      '<p>'+t(31)+'</p>'+
+      '<div class="row">'+
+
+      palettes.map(([a,b],j)=>
+        '<button aria-label="'+t(31)+' '+(j+1)+
+        '" class="swatch '+
+        (s.theme===j?'on':'')+
+        '" data-color="'+j+
+        '" style="background:linear-gradient(130deg,'+
+        a+' 50%,'+b+' 50%)"></button>'
+      ).join('')+
+
+      '</div>'+
+      '<p>'+t(32)+'</p>'+
+      '<div class="row">'+
+
+      [0,1].map(j=>
+        '<button class="'+
+        (s.pieces===j?'on':'')+
+        '" data-style="'+j+'">'+
+        icon({type:'n',color:'b'},j)+
+        t(33+j)+'</button>'
+      ).join('')+
+
+      '</div>'+
+      '<p>'+t(52)+'</p>'+
+      '<p>'+t(66)+'</p>'+
+      '<button id="close" class="primary close">'+
+      t(40)+'</button>';
+
+    $('panel').querySelectorAll('[data-color]')
+      .forEach(el=>el.onclick=()=>{
+        s.theme=+el.dataset.color;
+        save();
+        draw();
+        settings();
+      });
+
+    $('panel').querySelectorAll('[data-style]')
+      .forEach(el=>el.onclick=()=>{
+        s.pieces=+el.dataset.style;
+        save();
+        draw();
+        settings();
+      });
+
+    $('close').onclick=()=>{
+      $('sheet').hidden=true;
+    };
+  }
+
+  $('settings').onclick=settings;
+
+  $('sheet').onclick=e=>{
+    if(e.target===$('sheet')){
+      $('sheet').hidden=true;
+    }
+  };
+
+  document.addEventListener('visibilitychange',()=>{
+    tick();
+    stats();
+  });
+
+  enter(0);
+
+})();
