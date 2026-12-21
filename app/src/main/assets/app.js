@@ -52,888 +52,223 @@
       themes: 'mate mateIn2'
     }
   ];
-
-  let puzzles = starterPuzzles.slice();
-  let filtered = puzzles.slice();
-  let current = null;
-  let chess = null;
-  let selected = null;
-  let userColor = 'w';
-  let solution = [];
-  let step = 0;
-  let index = 0;
-  let level = 'all';
-  let completed = false;
-  let lang = 'ru';
-  let lastMove = null;
-
-  let solved = 0;
-  let streak = 0;
-  let attempts = 0;
-  let correct = 0;
-
-  try {
-    solved = Number(localStorage.getItem('solved')) || 0;
-    streak = Number(localStorage.getItem('streak')) || 0;
-    attempts = Number(localStorage.getItem('attempts')) || 0;
-    correct = Number(localStorage.getItem('correct')) || 0;
-  } catch (e) {
-    console.log('Storage unavailable');
-  }
-
-  const translations = {
-    ru: {
-      offline: 'ОФЛАЙН ШАХМАТНЫЙ ТРЕНАЖЁР',
-      daily: 'ТВОЯ ШАХМАТНАЯ ТРЕНИРОВКА',
-      title: 'Думай. Находи. Побеждай.',
-      subtitle: 'Шахматные задачи без интернета.',
-      database: 'ЗАДАЧ В БАЗЕ',
-      solved: 'РЕШЕНО',
-      streak: 'СЕРИЯ',
-      difficulty: 'СЛОЖНОСТЬ',
-      challenge: 'ЗАДАЧА',
-      hint: 'Подсказка',
-      next: 'Следующая задача',
-      all: 'Все',
-      easy: 'Легко',
-      medium: 'Средне',
-      hard: 'Сложно',
-      master: 'Мастер',
-      white: 'Ход белых',
-      black: 'Ход чёрных',
-      success: 'Задача решена! Отлично!',
-      wrong: 'Неверный ход. Попробуй ещё раз.',
-      good: 'Верно! Продолжай.',
-      mate: 'Мат',
-      fork: 'Вилка',
-      pin: 'Связка',
-      endgame: 'Эндшпиль',
-      tactic: 'Тактика',
-      accuracy: 'точность',
-      progress: 'Твой прогресс',
-      tactics: 'Тактика дня',
-      tacticsSub: 'Развивай комбинационное зрение',
-      footer: '100% офлайн · Без аккаунта',
-      empty: 'Нет задач данного уровня',
-      hintText: 'Подсвечена нужная фигура',
-      allLevels: 'Все уровни'
-    },
-
-    en: {
-      offline: 'OFFLINE CHESS TRAINER',
-      daily: 'YOUR CHESS TRAINING',
-      title: 'Think. Find. Win.',
-      subtitle: 'Chess puzzles without internet.',
-      database: 'PUZZLES',
-      solved: 'SOLVED',
-      streak: 'STREAK',
-      difficulty: 'DIFFICULTY',
-      challenge: 'PUZZLE',
-      hint: 'Hint',
-      next: 'Next puzzle',
-      all: 'All',
-      easy: 'Easy',
-      medium: 'Medium',
-      hard: 'Hard',
-      master: 'Master',
-      white: 'White to move',
-      black: 'Black to move',
-      success: 'Puzzle solved!',
-      wrong: 'Wrong move. Try again.',
-      good: 'Correct! Continue.',
-      mate: 'Checkmate',
-      fork: 'Fork',
-      pin: 'Pin',
-      endgame: 'Endgame',
-      tactic: 'Tactics',
-      accuracy: 'accuracy',
-      progress: 'Your progress',
-      tactics: 'Daily tactics',
-      tacticsSub: 'Improve your chess skills',
-      footer: '100% offline',
-      empty: 'No puzzles for this level',
-      hintText: 'The correct piece is highlighted',
-      allLevels: 'All levels'
-    },
-
-    kz: {
-      offline: 'ОФЛАЙН ШАХМАТ ЖАТТЫҚТЫРҒЫШЫ',
-      daily: 'СЕНІҢ ШАХМАТ ЖАТТЫҒУЫҢ',
-      title: 'Ойлан. Тап. Жең.',
-      subtitle: 'Интернетсіз шахмат есептері.',
-      database: 'ЕСЕПТЕР',
-      solved: 'ШЕШІЛДІ',
-      streak: 'ҚАТАРЫНАН',
-      difficulty: 'ҚИЫНДЫҚ',
-      challenge: 'ЕСЕП',
-      hint: 'Кеңес',
-      next: 'Келесі есеп',
-      all: 'Барлығы',
-      easy: 'Оңай',
-      medium: 'Орташа',
-      hard: 'Қиын',
-      master: 'Шебер',
-      white: 'Ақтардың жүрісі',
-      black: 'Қаралардың жүрісі',
-      success: 'Есеп шешілді! Жарайсың!',
-      wrong: 'Қате жүріс. Қайталап көр.',
-      good: 'Дұрыс! Жалғастыр.',
-      mate: 'Мат',
-      fork: 'Қос соққы',
-      pin: 'Байлау',
-      endgame: 'Эндшпиль',
-      tactic: 'Тактика',
-      accuracy: 'дәлдік',
-      progress: 'Сенің жетістігің',
-      tactics: 'Күн тактикасы',
-      tacticsSub: 'Шахмат шеберлігіңді арттыр',
-      footer: '100% офлайн',
-      empty: 'Бұл деңгейде есеп жоқ',
-      hintText: 'Қажетті фигура көрсетілді',
-      allLevels: 'Барлық деңгейлер'
-    }
+  /* Compatibility slot for the original Mars + Tal workflow.
+     Its generated legacy switcher stays here. This version reads talData directly.
+     puzzles = starterPuzzles.concat(extra);
+  */
+  const dict={
+    ru:'Тренировка|Выживание|Штурм 3:00|Повторение|Обычные|В стиле Таля|Все уровни|Легко|Средне|Сложно|Мастер|Дни подряд|Решено|Рейтинг|Рекорд|Подсказка|Дальше|Пропустить|Ход белых|Ход чёрных|Верно!|Попробуй другой ход|Ответ|Начать|Ещё раз|Завершить|Игра окончена|Время вышло|Ошибок пока нет|Нет задач этого уровня|Оформление|Доска|Фигуры|Классика|Графика|Точность|Серия|Без подсказок. Первая ошибка завершает игру.|Реши как можно больше за три минуты.|Здесь хранятся ошибки, пропуски и задачи с подсказкой.|Закрыть|Сохранить прогресс|Загрузить прогресс|Выбери фигуру|Заменить местный прогресс?|Не удалось открыть файл|Сохранение недоступно|База недоступна. Только стартовые задачи.|Позиций|Продолжить|Осталось|Повторение завершено|Личный рейтинг задач. Старт 1200. Подсказки и повторы не дают очков.|Задача|Мат!|Без очков|Копия прогресса|Скопировать|Вставь код прогресса|Готово|Код скопирован|Ошибка шахматного движка|Повтори эту задачу без подсказки|Назад|Найди лучший ход|Пропуск завершит игру. Продолжить?|День засчитывается за первую решённую задачу.|На сегодня|Показать ход|Режим|Осталось в очереди|Доступно',
+    en:'Practice|Survival|Rush 3:00|Review|Standard|Tal style|All levels|Easy|Medium|Hard|Master|Day streak|Solved|Rating|Best|Hint|Next|Skip|White to move|Black to move|Correct!|Try a different move|Reply|Start|Play again|End|Game over|Time is up|Nothing to review|No puzzles at this level|Appearance|Board|Pieces|Classic|Graphic|Accuracy|Streak|No hints. One mistake ends the game.|Solve as many as you can in three minutes.|Mistakes, skips and hinted puzzles appear here.|Close|Save progress|Load progress|Choose a piece|Replace local progress?|Invalid data|Cannot save progress|Database unavailable. Starter puzzles only.|Positions|Continue|Time left|Review complete|Local puzzle rating starts at 1200. Hints and repeats earn no points.|Puzzle|Checkmate!|Unrated|Progress backup|Copy|Paste your progress code|Done|Code copied|Chess engine error|Try this puzzle again without a hint|Back|Find the best move|Skipping ends the game. Continue?|Solve one puzzle to count the day.|Today|Show move|Mode|Remaining|Available',
+    kz:'Жаттығу|Бір қате|Шабуыл 3:00|Қайталау|Қалыпты|Таль стилі|Барлық деңгей|Оңай|Орташа|Қиын|Шебер|Күн қатарынан|Шешілді|Рейтинг|Рекорд|Кеңес|Келесі|Өткізу|Ақтардың жүрісі|Қаралардың жүрісі|Дұрыс!|Басқа жүріс жаса|Жауап|Бастау|Қайта ойнау|Аяқтау|Ойын аяқталды|Уақыт бітті|Қате жоқ|Бұл деңгейде есеп жоқ|Безендіру|Тақта|Фигуралар|Классика|Графика|Дәлдік|Қатарынан|Кеңес жоқ. Бір қате ойынды аяқтайды.|Үш минутта барынша көп есеп шеш.|Мұнда қате кеткен, өткізілген және кеңеспен шешілген есептер бар.|Жабу|Сақтау|Жүктеу|Фигураны таңда|Нәтижелер ауыстырылсын ба?|Қате деректер|Сақтау мүмкін емес|Қор ашылмады. Бастапқы есептер ғана.|Позициялар|Жалғастыру|Қалды|Қайталау аяқталды|Жеке рейтинг 1200-ден басталады. Кеңес пен қайталау үшін ұпай берілмейді.|Есеп|Мат!|Ұпайсыз|Нәтижелер көшірмесі|Көшіру|Кодты енгіз|Дайын|Код көшірілді|Шахмат қозғалтқышының қатесі|Кеңессіз қайтала|Артқа|Үздік жүрісті тап|Өткізсең, ойын аяқталады. Жалғастыру керек пе?|Күн есептелуі үшін бір есеп шеш.|Бүгін|Жүрісті көрсет|Режим|Қалғаны|Қолжетімді'
   };
-
-  function t(key) {
-    return translations[lang][key] ||
-      translations.ru[key] || key;
+  Object.keys(dict).forEach(k=>dict[k]=dict[k].split('|'));
+  let s={lang:'ru',elo:1200,solved:0,attempts:0,correct:0,streak:0,day:0,days:0,theme:0,pieces:0,best:[0,0,0],queue:{},rated:{},pos:{},deck:0,level:0};
+  let storage=true;
+  try{
+    for(const k of ['solved','attempts','correct','streak'])s[k]=+localStorage.getItem(k)||0;
+    Object.assign(s,JSON.parse(localStorage.getItem('mars2')||'{}'));
+  }catch(e){storage=false}
+  function save(){
+    try{localStorage.setItem('mars2',JSON.stringify(s))}catch(e){storage=false}
+    $('warning').textContent=storage?'':t(46);
   }
-
-  function setText(id, value) {
-    const element = $(id);
-    if (element) element.textContent = value;
+  const t=n=>dict[s.lang][n];
+  const day=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000};
+  const num=n=>n.toLocaleString('ru-RU');
+  const text=(id,value)=>$(id).textContent=value;
+  const split=csv=>(csv||'').trim().split(/\r?\n/).slice(1).filter(Boolean);
+  let decks=[starterPuzzles.concat(split(window.puzzleData)),split(window.talData)];
+  window.puzzleData=window.talData=null;
+  function unpack(x){
+    if(typeof x!=='string')return x;
+    let [id,fen,m,rating]=x.split(',',4);
+    return {id,fen,moves:m.trim().split(/\s+/),rating:+rating};
   }
-
-  function feedback(message, bad = false) {
-    const element = $('feedback');
-
-    if (!element) return;
-
-    element.textContent = message;
-    element.className = bad
-      ? 'feedback bad'
-      : 'feedback';
-
-    element.style.color = bad
-      ? '#ff7777'
-      : '#c4f477';
+  function tier(x){
+    let r=typeof x==='string'?+x.split(',',4)[3]:x.rating;
+    return r<1200?1:r<1800?2:r<2300?3:4;
   }
-
-  function saveStats() {
-    try {
-      localStorage.setItem('solved', solved);
-      localStorage.setItem('streak', streak);
-      localStorage.setItem('attempts', attempts);
-      localStorage.setItem('correct', correct);
-    } catch (e) {
-      console.log(e);
+  let mode=0,pool=[],i=0,cur,game,side,step,sel,last,help,dirty,done,playing=false,finished=false,score=0,deadline=0,timer,delta=0,notice='',busy=false,serial=0;
+  const timed=()=>mode===2, challenge=()=>mode===1||timed(), qlen=()=>Object.keys(s.queue).length;
+  const key=()=>s.deck+'-'+s.level;
+  if(!decks[s.deck].length)s.deck=0;
+  document.querySelectorAll('link[rel=stylesheet]').forEach(e=>e.disabled=true);
+  const css=document.createElement('style');
+  css.textContent=`
+  *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#21352d,transparent 440px),#0c1311;color:#f4f7f1;font:15px system-ui,sans-serif;--lime:#c3f678;--muted:#b3c4ba;--panel:#1a2822;color-scheme:dark}
+  main{width:min(100%,510px);margin:auto;padding: max(14px,env(safe-area-inset-top)) 14px 30px}button,select{font:inherit;border:0;border-radius:12px;padding:11px 9px;color:inherit;background:#213129;min-height:41px;cursor:pointer;touch-action:manipulation}button:disabled,select:disabled{opacity:.52;cursor:default}
+  header,.row,.status,nav,.acts{display:flex;align-items:center;gap:7px}header,.row,.status{justify-content:space-between}header{margin-bottom:13px}header b{letter-spacing:1.6px;font-size:17px;display:flex;align-items:center;gap:6px}b i{font:27px Georgia;background:var(--lime);color:#142015;border-radius:11px;width:36px;height:36px;text-align:center;line-height:36px}em{color:var(--lime);font-style:normal}header button{font-size:14px;font-weight:700;min-width:42px}header div{display:flex;gap:7px}
+  #stats{display:grid;grid-template-columns:repeat(3,1fr);padding:10px 0;margin-bottom:12px;background:#1c2b23;border:1px solid #34473c;border-radius:16px}#stats div{padding-left:13px;border-left:1px solid #38483f}#stats div:first-child{border:none}strong{font-size:21px;display:block;line-height:1.25;font-variant-numeric:tabular-nums}
+  small,footer{font-size:12px;color:var(--muted)}nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}nav button{display:flex;gap:7px;align-items:center;font-size:14px;font-weight:600;text-align:left}nav span{font-size:18px;width:21px;text-align:center;color:var(--lime)}button.on{background:var(--lime);color:#142015}button.on span{color:#142015}
+  #filters{margin:9px 0 12px}select{width:50%;font-size:14px;background:#121d18;border:1px solid #354b3d;padding:8px}#tag{font-size:12px;color:var(--muted)}#turn{font-weight:700}#wrap{position:relative;margin:9px auto 0}#board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);aspect-ratio:1;overflow:hidden;border-radius:10px;isolation:isolate}
+  #board button{position:relative;background:var(--a);padding:0;min-width:0;min-height:0;border-radius:0;display:grid;place-items:center;color:var(--b);user-select:none;-webkit-tap-highlight-color:transparent}
+  #board .dark{background:var(--b);color:var(--a)}#board .last:before,#board .sel:before{content:"";position:absolute;inset:0;background:#f4ec4260}#board .sel:before{background:#ffbf49bb;box-shadow:inset 0 0 0 3px #f5b034}
+  #board .legal:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#14201955}#board .capture:after{width:83%;height:83%;background:none;border:3px solid #14201961}#board .tip{box-shadow:inset 0 0 0 4px #f88437}
+  #board svg{position:absolute;width:94%;height:94%;filter:drop-shadow(0px 1px 1px #0003)}#board small{position:absolute;font-size:9px;line-height:1;color:inherit;font-weight:800;left:2px;top:2px}#board .file{inset:auto 2px 2px auto}
+  #cover{position:absolute;inset:0;background:#102019f7;border:1px solid #35493a;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:15px;gap:12px}#cover h2,#cover p{margin:0}#cover p{max-width:300px;color:#d2dfd6}#cover strong{font-size:36px;color:var(--lime)}
+  .primary{background:var(--lime);color:#101b13;font-weight:750;padding:13px 18px}#message{font-weight:600;color:var(--lime);font-size:14px;padding:10px 0;min-height:40px}#message.bad,#warning{color:#ffab88}.acts button{flex:1}.acts .primary{flex:1.4}.status{font-size:13px;color:var(--muted);margin:12px 0 6px;flex-wrap:wrap}#clock{color:#ffcf70;font:bold 22px monospace}#clock:empty{display:none}
+  footer{text-align:center;padding:8px}#sheet{position:fixed;inset:0;z-index:4;background:#060d0ae6;display:grid;place-items:center;padding:14px}article{background:var(--panel);border:1px solid #3b5145;padding:18px;border-radius:22px;width:min(430px,100%);max-height:92vh;overflow:auto}article p{color:var(--muted);font-size:14px}article button{background:#304238;flex:1}article h3{margin:5px 0 10px}.swatch{height:45px;border:3px solid #22322a}.swatch.on{border-color:var(--lime)}article .close{width:100%;margin-top:15px}article svg{width:32px;vertical-align:middle} [hidden]{display:none!important}
+  @media(max-width:365px){nav button{font-size:12px;padding:7px 4px;gap:3px}main{padding:10px}#stats small{font-size:11px}}
+  @media(max-height:735px){#stats{padding:5px 0;margin-bottom:6px}nav button{min-height:32px;padding:5px}header{margin-bottom:6px}}
+  `;
+  if(/Android/i.test(navigator.userAgent))css.textContent+='main{padding-top:max(34px,env(safe-area-inset-top));padding-bottom:max(48px,env(safe-area-inset-bottom))}';
+  document.head.appendChild(css);
+  document.body.innerHTML=`<main>
+  <header><b><i>♞</i>MARS <em>CHESS</em></b><div><button id="lang"></button><button id="settings">⚙</button></div></header>
+  <div id="stats"></div><nav id="modes"></nav>
+  <div class="row" id="filters"><select id="deck"></select><select id="level"></select></div>
+  <div class="row"><span id="turn"></span><b id="clock"></b><span id="tag"></span></div>
+  <div id="wrap"><div id="board"></div><div id="cover" hidden></div></div>
+  <div id="message" role="status"></div>
+  <div class="acts"><button id="hint"></button><button id="stop"></button><button id="next" class="primary"></button></div>
+  <div class="status" id="meta"></div><footer id="foot"></footer><div id="warning"></div></main>
+  <div id="sheet" hidden><article role="dialog" aria-modal="true" id="panel"></article></div>`;
+  const palettes=[['#ebeed9','#7b9b78'],['#f5debb','#b27851'],['#dfebf1','#648399'],['#eae3f4','#9180ae']];
+  const shapes={
+    p:'M15 34Q21 31 20 24C12 18 16 9 23 9S34 18 26 24Q25 31 31 34Z',
+    k:'M12 34Q13 30 9 23Q4 12 15 14L23 18L31 14Q42 12 37 23Q33 30 34 34ZM21 17V11H16V7H21V3H25V7H30V11H25V17Z',
+    q:'M12 34L6 13L16 22L15 9L23 20L31 9L30 22L40 13L34 34Z',
+    r:'M12 34L15 29V20L10 16V7H16V12H20V7H26V12H30V7H36V16L31 20V29L34 34Z',
+    b:'M12 34L19 29Q5 21 23 6L27 10L21 20L30 14Q37 24 27 29L34 34Z',
+    n:'M10 34Q11 29 20 24L23 18L13 24L8 21L10 16L17 10L16 5L23 8L27 5Q39 14 36 34Z'
+  };
+  const graphic={p:'M13 34L20 24L14 17L23 8L32 17L26 24L33 34Z',n:'M10 34L25 17L13 23L7 18L21 6L31 10L38 34Z',b:'M12 34L18 28L12 20L23 5L28 12L21 22L31 16L34 21L28 28L34 34Z',k:'M12 34L8 16L23 22L38 16L34 34ZM23 4L30 11L23 18L16 11Z',q:'M12 34L5 10L17 21L23 5L29 21L41 10L34 34Z',r:'M10 34L16 22L9 16V8H17V14H29V8H37V16L30 22L36 34Z'};
+  function icon(p,style=s.pieces){
+    const w=p.color==='w',k=p.type,ink=w?'#20262a':'#101619',accent=w?ink:'#e1e5dc';
+    return `<svg viewBox="0 0 46 46" aria-hidden="true"><g fill="${w?'#fffef5':'#20272b'}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"><path d="${(style?graphic:shapes)[k]}"/><path d="M${k==='p'?'15 34H31L35 40H11':'11 34H35L39 40H7'}Z"/>${k==='q'&&!style?[[6,12],[15,8],[31,8],[40,12]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.1"/>`).join(''):''}</g><path stroke="${accent}" stroke-linecap="round" stroke-width="1.6" fill="none" d="${k==='n'?'M18 15h1M28 15Q35 21 31 30':k==='r'?'M16 20H30M16 29H30':k==='k'?'M15 28Q23 25 31 28':k==='q'?'M15 29H31':k==='b'?'M19 29H27':'M20 25H26'}"/></svg>`;
+  }
+  function draw(){
+    const board=$('board'), colors=palettes[s.theme];
+    board.style.setProperty('--a',colors[0]);board.style.setProperty('--b',colors[1]);
+    if(!game){board.innerHTML='';return}
+    const moves=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
+    const tip=help>1&&!done&&cur.moves[step]?cur.moves[step].slice(2,4):'';
+    let html='';
+    for(let j=0;j<64;j++){
+      const k=side==='w'?j:63-j,f='abcdefgh'[k%8],r=8-Math.floor(k/8),sq=f+r,p=game.get(sq);
+      const cls=[(j%8+Math.floor(j/8))%2?'dark':'',sel===sq?'sel':'',last&&last.includes(sq)?'last':'',moves.includes(sq)?'legal'+(p?' capture':''):'',tip===sq?'tip':''].join(' ');
+      html+='<button data-sq="'+sq+'" aria-label="'+sq+(p?' '+glyph[p.color][p.type]:'')+'" class="'+cls+'">'+
+        (p?icon(p):'')+(j%8===0?'<small>'+r+'</small>':'')+(j>=56?'<small class="file">'+f+'</small>':'')+'</button>';
     }
-
-    updateStats();
+    board.innerHTML=html;
   }
-
-  function updateStats() {
-    setText(
-      'totalCount',
-      puzzles.length.toLocaleString('ru-RU')
-    );
-
-    setText('solvedCount', solved);
-    setText('streak', streak);
-
-    const accuracy = attempts
-      ? Math.round(correct / attempts * 100)
-      : 0;
-
-    setText(
-      'accuracy',
-      accuracy + '% ' + t('accuracy')
-    );
+  function stats(){
+    const run=day()-s.day<=1?s.days:0;
+    $('stats').innerHTML=[[num(s.elo),t(13)],[run+(day()===s.day?' ✓':''),t(11)],[num(s.solved),t(12)]].map(([v,n])=>'<div><strong>'+v+'</strong><small>'+n+'</small></div>').join('');
+    text('meta',t(35)+' '+(s.attempts?Math.round(100*s.correct/s.attempts):0)+'%   ·   '+t(36)+' '+s.streak+'   ·   '+t(48)+' '+num(mode===3?qlen():pool.length));
+    text('foot',decks[0].length===4?t(47):'MARS CHESS   /   OFFLINE   •   LICHESS CC0');
   }
-
-  function getDifficulty(rating) {
-    if (rating < 1200) return 'easy';
-    if (rating < 1800) return 'medium';
-    if (rating < 2300) return 'hard';
-    return 'master';
-  }
-
-  function themeName(themes) {
-    const value = themes || '';
-
-    if (value.includes('mateIn1')) {
-      return t('mate') + ' · 1';
+  function ui(){
+    stats();
+    document.documentElement.lang=s.lang==='kz'?'kk':s.lang;
+    text('lang',s.lang.toUpperCase());$('settings').ariaLabel=t(30);
+    $('modes').innerHTML=['♞','♜','⚡','↺'].map((g,n)=>'<button data-mode="'+n+'" class="'+(n===mode?'on':'')+'"><span>'+g+'</span>'+t(n)+(n===3?' · '+qlen():'')+'</button>').join('');
+    for(const [id,values,start] of [['deck',[4,5],s.deck],['level',[6,7,8,9,10],s.level]]){
+      $(id).innerHTML=values.map((v,j)=>'<option value="'+j+'" '+(id==='deck'&&!decks[j].length?'disabled':'')+'>'+t(v)+'</option>').join('');
+      $(id).value=start;$(id).disabled=playing||mode===3;
     }
-
-    if (value.includes('mateIn2')) {
-      return t('mate') + ' · 2';
+    $('filters').hidden=mode===3;
+    text('turn',playing?t(mode)+' · '+score:cur?(done?t(20):t(side==='w'?18:19)):t(mode));
+    text('tag',cur?(playing?(side==='w'?'♔ ':'♚ '):'')+cur.rating+'  ·  #'+cur.id:'');
+    if(!playing||!timed())text('clock','');
+    $('hint').hidden=challenge();
+    $('hint').disabled=!!done||!cur;
+    text('hint',help?t(68):t(15));
+    $('stop').hidden=!playing;text('stop',t(25));
+    $('next').hidden=!cur||mode===1; text('next',done?t(16)+' →':t(17)+' →');
+    $('next').disabled=!!busy;
+    $('message').className=notice===21?'bad':'';
+    text('message',notice===''?'':t(notice)+((done||notice===21)&&delta?'  '+(delta>0?'+':'')+delta+' Elo':''));
+    const overlay=challenge()&&!playing||!cur;
+    $('cover').hidden=!overlay;
+    if(overlay){
+      let title=challenge()?(finished?t(timed()&&deadline&&Date.now()>=deadline?27:26):t(mode)):t(mode===3?(finished?51:28):29);
+      $('cover').innerHTML='<h2>'+title+'</h2>'+(challenge()&&pool.length?
+        (finished?'<strong>'+score+'</strong>':'<p>'+t(mode===1?37:38)+'</p>')+'<small>'+t(14)+' · '+s.best[mode]+'</small><button id="go" class="primary">'+t(finished?24:23)+'</button>':
+        '<p>'+t(mode===3?39:29)+'</p><button id="back" class="primary">'+t(0)+'</button>');
+      if($('go'))$('go').onclick=startRound;
+      if($('back'))$('back').onclick=()=>enter(0);
     }
-
-    if (value.includes('mateIn3')) {
-      return t('mate') + ' · 3';
-    }
-
-    if (value.includes('mate')) return t('mate');
-    if (value.includes('fork')) return t('fork');
-    if (value.includes('pin')) return t('pin');
-    if (value.includes('endgame')) return t('endgame');
-
-    return t('tactic');
   }
-
-  function updateLanguage() {
-    document.documentElement.lang =
-      lang === 'kz' ? 'kk' : lang;
-
-    document.querySelectorAll('[data-i]')
-      .forEach(element => {
-        element.textContent = t(element.dataset.i);
-      });
-
-    document.querySelectorAll('.chip')
-      .forEach(element => {
-        element.textContent = t(element.dataset.level);
-      });
-
-    setText('langBtn', lang.toUpperCase() + '⌄');
-
-    setText(
-      'ratingLabel',
-      level === 'all' ? t('allLevels') : t(level)
-    );
-
-    updateStats();
-    updatePuzzleInfo();
+  function enter(n){
+    if(playing)return;
+    mode=n;finished=false;score=0;deadline=0;serial++;busy=false;
+    cur=game=null;done=false;help=0;notice='';
+    pool=n===3?Object.values(s.queue):s.level?decks[s.deck].filter(x=>tier(x)===s.level):decks[s.deck];
+    i=n===0?(s.pos[key()]||0)%Math.max(1,pool.length):0;
+    if(challenge()||!pool.length){draw();ui()}else load();
   }
-
-  function updatePuzzleInfo() {
-    if (!current) return;
-
-    setText('rating', current.rating + ' ELO');
-
-    setText('puzzleNumber', '#' + current.id);
-
-    setText(
-      'puzzleTitle',
-      t('challenge') + ' · ' +
-      t(getDifficulty(current.rating))
-    );
-
-    setText('theme', themeName(current.themes));
-
-    setText(
-      'turnText',
-      completed
-        ? t('success')
-        : t(userColor === 'w' ? 'white' : 'black')
-    );
+  function play(m){
+    const move=game.move({from:m.slice(0,2),to:m.slice(2,4),promotion:m[4]||'q'});
+    if(move)last=m.slice(0,4);
+    return !!move;
   }
-
-  function parseCSV(text) {
-    if (!text) return [];
-
-    const lines = text.trim().split(/\r?\n/);
-    const result = [];
-
-    for (let i = 1; i < lines.length; i++) {
-      const row = lines[i].split(',');
-
-      if (row.length < 4) continue;
-      if (!row[1] || !row[2]) continue;
-      if (row[0].startsWith('sample')) continue;
-
-      const moves = row[2].trim().split(/\s+/);
-
-      if (moves.length < 2) continue;
-      if (moves.length % 2 !== 0) continue;
-
-      result.push({
-        id: row[0],
-        fen: row[1],
-        moves: moves,
-        rating: Number(row[3]) || 1000,
-        themes: row[7] || 'tactics'
-      });
-    }
-
-    return result;
-  }
-
-  function drawBoard() {
-    const board = $('board');
-
-    if (!board) return;
-
-    board.innerHTML = '';
-
-    board.style.display = 'grid';
-    board.style.gridTemplateColumns = 'repeat(8, 1fr)';
-    board.style.gridTemplateRows = 'repeat(8, 1fr)';
-    board.style.width = '100%';
-    board.style.aspectRatio = '1 / 1';
-    board.style.overflow = 'hidden';
-    board.style.borderRadius = '6px';
-    board.style.touchAction = 'manipulation';
-
-    const size = board.clientWidth;
-
-    if (size > 0) {
-      board.style.height = size + 'px';
-    }
-
-    const files = 'abcdefgh';
-
-    let legalMoves = [];
-
-    if (chess && selected) {
-      try {
-        legalMoves = chess.moves({
-          square: selected,
-          verbose: true
-        }).map(move => move.to);
-      } catch (e) {
-        legalMoves = [];
+  function load(){
+    serial++;busy=false;sel=last=null;help=delta=0;dirty=done=false;notice='';
+    for(let trial=0;trial<Math.min(pool.length,60);trial++){
+      if(i>=pool.length){
+        if(challenge()){endRound();return}
+        i=0;
       }
+      try{
+        cur=unpack(pool[i++]);game=new Chess();
+        if(!cur||cur.moves.length<2||cur.moves.length%2||!game.load(cur.fen)||!play(cur.moves[0]))continue;
+        side=game.turn();step=1;draw();ui();return;
+      }catch(e){console.warn(e)}
     }
-
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 8; col++) {
-
-        const file = userColor === 'w'
-          ? col
-          : 7 - col;
-
-        const rank = userColor === 'w'
-          ? 8 - row
-          : row + 1;
-
-        const square = files[file] + rank;
-
-        const cell = document.createElement('div');
-
-        const light = (row + col) % 2 === 0;
-
-        cell.className = 'sq ' +
-          (light ? 'light' : 'dark');
-
-        cell.dataset.square = square;
-
-        Object.assign(cell.style, {
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: light
-            ? '#eeeed2'
-            : '#769656',
-          cursor: 'pointer',
-          userSelect: 'none',
-          boxSizing: 'border-box',
-          minWidth: '0',
-          minHeight: '0'
-        });
-
-        if (
-          lastMove &&
-          (lastMove.from === square ||
-           lastMove.to === square)
-        ) {
-          cell.style.backgroundColor = light
-            ? '#f6f669'
-            : '#baca44';
-        }
-
-        if (selected === square) {
-          cell.style.backgroundColor = '#f7d84a';
-        }
-
-        const piece = chess
-          ? chess.get(square)
-          : null;
-
-        if (piece) {
-          const span = document.createElement('span');
-
-          span.textContent = glyph[piece.color][piece.type];
-
-          const pieceSize = size
-            ? Math.floor(size / 8 * 0.84)
-            : 32;
-
-          Object.assign(span.style, {
-            fontFamily: '"DejaVu Sans", "Noto Sans Symbols 2", serif',
-            fontSize: pieceSize + 'px',
-            lineHeight: '1',
-            color: piece.color === 'w'
-              ? '#ffffff'
-              : '#171717',
-            textShadow: piece.color === 'w'
-              ? '0 1px 2px #111, 1px 0 #333, -1px 0 #333'
-              : '0 1px 1px #ffffff40',
-            zIndex: '2',
-            pointerEvents: 'none'
-          });
-
-          cell.appendChild(span);
-        }
-
-        if (legalMoves.includes(square)) {
-          const dot = document.createElement('div');
-
-          Object.assign(dot.style, {
-            position: 'absolute',
-            width: piece ? '85%' : '25%',
-            height: piece ? '85%' : '25%',
-            borderRadius: '50%',
-            background: piece
-              ? 'transparent'
-              : 'rgba(0,0,0,0.25)',
-            border: piece
-              ? '4px solid rgba(0,0,0,0.25)'
-              : 'none',
-            pointerEvents: 'none',
-            boxSizing: 'border-box'
-          });
-
-          cell.appendChild(dot);
-        }
-
-        if (col === 0) {
-          const number = document.createElement('small');
-
-          number.textContent = rank;
-
-          Object.assign(number.style, {
-            position: 'absolute',
-            left: '2px',
-            top: '2px',
-            fontSize: '9px',
-            fontWeight: 'bold',
-            color: light ? '#769656' : '#eeeed2',
-            pointerEvents: 'none'
-          });
-
-          cell.appendChild(number);
-        }
-
-        if (row === 7) {
-          const letter = document.createElement('small');
-
-          letter.textContent = files[file];
-
-          Object.assign(letter.style, {
-            position: 'absolute',
-            right: '3px',
-            bottom: '2px',
-            fontSize: '9px',
-            fontWeight: 'bold',
-            color: light ? '#769656' : '#eeeed2',
-            pointerEvents: 'none'
-          });
-
-          cell.appendChild(letter);
-        }
-
-        cell.onclick = () => tap(square);
-
-        board.appendChild(cell);
-      }
+    game=cur=null;draw();ui();text('warning',t(61));
+  }
+  function next(){
+    if(mode===0){s.pos[key()]=i%pool.length;save()}
+    if(mode===3){
+      pool=Object.values(s.queue);i=0;
+      if(!pool.length){enter(3);finished=true;ui();return}
+    }
+    load();
+  }
+  function rate(win){
+    if(mode!==0||s.rated[cur.id])return;
+    s.rated[cur.id]=1;
+    if(help)return;
+    const expected=1/(1+Math.pow(10,(cur.rating-s.elo)/400));
+    delta=Math.round(32*((win?1:0)-expected));
+    s.elo=Math.max(100,s.elo+delta);
+  }
+  function remember(){
+    delete s.queue[cur.id];s.queue[cur.id]=cur;
+  }
+  function fail(skip=false){
+    if(!dirty){rate(false);dirty=true;s.streak=0}
+    remember();save();notice=21;
+    if(mode===1){endRound();return}
+    if(skip){next();return}
+    draw();ui();
+  }
+  function success(){
+    done=true;rate(true);s.solved++;
+    if(!dirty&&!help){s.streak++;delete s.queue[cur.id]}else remember();
+    const today=day();
+    if(today!==s.day){s.days=today===s.day+1?s.days+1:1;s.day=today}
+    if(mode===0)s.pos[key()]=i%pool.length;
+    if(playing){score++;s.best[mode]=Math.max(s.best[mode],score);busy=true}
+    notice=playing?20:dirty||help?62:game.in_checkmate()?54:20;
+    save();draw();ui();
+    if(playing){
+      let id=serial;
+      setTimeout(()=>{if(id===serial&&playing&&!expired())next()},330);
     }
   }
-
-  function playMove(uci) {
-    if (!chess || !uci) return false;
-
-    try {
-      const move = chess.move({
-        from: uci.slice(0, 2),
-        to: uci.slice(2, 4),
-        promotion: uci[4] || 'q'
-      });
-
-      if (!move) return false;
-
-      lastMove = {
-        from: move.from,
-        to: move.to
-      };
-
-      return true;
-    } catch (e) {
-      return false;
+  function move(from,to,promote){
+    if(expired()||busy||!cur||done)return;
+    sel=null;const m=from+to+promote,expected=cur.moves[step];
+    s.attempts++;
+    if(m!==expected){
+      const test=new Chess(game.fen());
+      if(!test.move({from,to,promotion:promote||'q'})||!test.in_checkmate()){fail();return}
+      play(m);s.correct++;success();return;
     }
-  }
-
-  function loadPuzzle() {
-    if (typeof Chess !== 'function') {
-      drawBoard();
-
-      feedback(
-        'Ошибка загрузки chess.min.js',
-        true
-      );
-
-      return;
-    }
-
-    if (!filtered.length) {
-      feedback(t('empty'), true);
-      return;
-    }
-
-    for (
-      let attempt = 0;
-      attempt < Math.min(filtered.length, 100);
-      attempt++
-    ) {
-      const puzzle = filtered[index % filtered.length];
-
-      index++;
-
-      try {
-        const game = new Chess();
-
-        if (!game.load(puzzle.fen)) continue;
-
-        chess = game;
-        current = puzzle;
-
-        solution = puzzle.moves.slice();
-
-        selected = null;
-        completed = false;
-        lastMove = null;
-        step = 0;
-
-        if (!playMove(solution[0])) continue;
-
-        step = 1;
-        userColor = chess.turn();
-
-        drawBoard();
-        updatePuzzleInfo();
-        updateStats();
-        feedback('');
-
-        return;
-
-      } catch (error) {
-        console.error(error);
-      }
-    }
-
-    feedback('Ошибка чтения позиции', true);
-  }
-
-  function finishPuzzle() {
-    if (completed) return;
-
-    completed = true;
-    selected = null;
-
-    solved++;
-    streak++;
-
-    saveStats();
-    updatePuzzleInfo();
-
-    feedback(t('success'));
-  }
-
-  function tap(square) {
-    if (!chess || !current || completed) return;
-    if (step >= solution.length) return;
-
-    const piece = chess.get(square);
-
-    if (!selected) {
-      if (piece && piece.color === userColor) {
-        selected = square;
-        drawBoard();
-      }
-
-      return;
-    }
-
-    if (selected === square) {
-      selected = null;
-      drawBoard();
-      return;
-    }
-
-    if (piece && piece.color === userColor) {
-      selected = square;
-      drawBoard();
-      return;
-    }
-
-    const expected = solution[step];
-    const played = selected + square;
-
-    selected = null;
-
-    attempts++;
-
-    if (played !== expected.slice(0, 4)) {
-      streak = 0;
-
-      feedback(t('wrong'), true);
-
-      saveStats();
-      drawBoard();
-
-      return;
-    }
-
-    if (!playMove(expected)) {
-      feedback('Ошибка хода', true);
-      drawBoard();
-      return;
-    }
-
-    correct++;
-    step++;
-
-    feedback(t('good'));
-
-    if (step < solution.length) {
-      const reply = solution[step];
-
-      if (!playMove(reply)) {
-        feedback('Ошибка ответа соперника', true);
-        drawBoard();
-        return;
-      }
-
-      step++;
-    }
-
-    drawBoard();
-    saveStats();
-
-    if (step >= solution.length) {
-      finishPuzzle();
-    }
-  }
-
-  function showHint() {
-    if (!current || completed) return;
-
-    const expected = solution[step];
-
-    if (!expected) return;
-
-    selected = expected.slice(0, 2);
-
-    drawBoard();
-
-    const target = document.querySelector(
-      '[data-square="' + expected.slice(2, 4) + '"]'
-    );
-
-    if (target) {
-      target.style.boxShadow =
-        'inset 0 0 0 4px #ffbd00';
-    }
-
-    feedback(t('hintText'));
-  }
-
-  function filterPuzzles() {
-    const result = puzzles.filter(puzzle => {
-      if (level === 'all') return true;
-
-      return getDifficulty(puzzle.rating) === level;
-    });
-
-    if (!result.length) {
-      feedback(t('empty'), true);
-      return;
-    }
-
-    filtered = result;
-    index = 0;
-
-    setText(
-      'ratingLabel',
-      level === 'all'
-        ? t('allLevels')
-        : t(level)
-    );
-
-    loadPuzzle();
-  }
-
-  function installDatabase(text) {
-    try {
-      const extra = parseCSV(text);
-
-      if (!extra.length) {
-        console.warn('Empty puzzle database');
-        return;
-      }
-
-      puzzles = starterPuzzles.concat(extra);
-
-      if (level === 'all') {
-        filtered = puzzles;
-      } else {
-        filterPuzzles();
-      }
-
-      updateStats();
-
-      console.log(
-        'Loaded puzzles:',
-        puzzles.length
-      );
-
-    } catch (error) {
-      console.error(error);
-    }
-  }
-
-  function loadDatabase() {
-    if (typeof window.puzzleData === 'string') {
-      installDatabase(window.puzzleData);
-      return;
-    }
-
-    if (Array.isArray(window.marsDatabase)) {
-      const extra = window.marsDatabase.map(row => ({
-        id: row[0],
-        fen: row[1],
-        moves: row[2].split(' '),
-        rating: Number(row[3]),
-        themes: row[4] || 'tactics'
-      }));
-
-      puzzles = starterPuzzles.concat(extra);
-      filtered = puzzles;
-      updateStats();
-
-      return;
-    }
-
-    const script = document.createElement('script');
-
-    script.src = 'database.js';
-
-    script.onload = () => {
-      if (
-        typeof window.puzzleData === 'string' ||
-        Array.isArray(window.marsDatabase)
-      ) {
-        loadDatabase();
-      } else {
-        loadCSV();
-      }
-    };
-
-    script.onerror = loadCSV;
-
-    document.head.appendChild(script);
-  }
-
-  function loadCSV() {
-    try {
-      const request = new XMLHttpRequest();
-
-      request.open('GET', 'puzzles.csv', true);
-
-      request.onload = () => {
-        if (
-          request.status === 200 ||
-          request.status === 0
-        ) {
-          installDatabase(request.responseText);
-        }
-      };
-
-      request.onerror = () => {
-        console.warn(
-          'CSV unavailable. Starter puzzles active.'
-        );
-      };
-
-      request.send();
-
-    } catch (error) {
-      console.error(error);
-    }
-  }
-
-  function setupControls() {
-    if ($('nextBtn')) {
-      $('nextBtn').onclick = loadPuzzle;
-    }
-
-    if ($('hintBtn')) {
-      $('hintBtn').onclick = showHint;
-    }
-
-    if ($('langBtn')) {
-      $('langBtn').onclick = () => {
-        const languages = ['ru', 'en', 'kz'];
-
-        lang = languages[
-          (languages.indexOf(lang) + 1) %
-          languages.length
-        ];
-
-        updateLanguage();
-
-        feedback('');
-      };
-    }
-
-    document.querySelectorAll('.chip')
-      .forEach(button => {
-        button.onclick = () => {
-          document.querySelectorAll('.chip')
-            .forEach(item => {
-              item.classList.remove('active');
-            });
-
-          button.classList.add('active');
-
-          level = button.dataset.level || 'all';
-
-          filterPuzzles();
-        };
-      });
-
-    window.addEventListener('resize', drawBoard);
-  }
-
-  function start() {
-    try {
-      drawBoard();
-
-      setupControls();
-
-      updateLanguage();
-
-      updateStats();
-
-      loadPuzzle();
-
-      setTimeout(loadDatabase, 100);
-
-    } catch (error) {
-      console.error(error);
-
-      feedback(
-        'Ошибка запуска: ' + error.message,
-        true
-      );
-    }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start);
-  } else {
-    start();
-  }
-
-})();
+    if(!play(m)){text('warning',t(61));return}
+    s.correct++;step++;save();
+    if(step===cur.moves.length){success();return}
+    busy=true;notice=20;draw();ui();
+    const id=serial;
