@@ -1,12 +1,9 @@
-
 name: Build Mars Chess APK
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 permissions:
   contents: read
@@ -16,52 +13,69 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Create assets directory
-        run: mkdir -p app/src/main/assets
-
-      - name: Prepare offline puzzle database (100,000 puzzles)
+      - name: Download 100000 puzzles
         run: |
           sudo apt-get update
           sudo apt-get install -y zstd
+          curl -fL --retry 3 https://database.lichess.org/lichess_db_puzzle.csv.zst -o /tmp/puzzles.zst
+          zstd -d /tmp/puzzles.zst -o /tmp/puzzles.csv
+          head -n 100001 /tmp/puzzles.csv > app/src/main/assets/puzzles.csv
 
-          curl -fL --retry 3 \
-            https://database.lichess.org/lichess_db_puzzle.csv.zst \
-            -o /tmp/lichess-puzzles.csv.zst
-
-          zstd -d -f /tmp/lichess-puzzles.csv.zst \
-            -o /tmp/lichess-puzzles.csv
-
-          head -n 100001 /tmp/lichess-puzzles.csv \
-            > app/src/main/assets/puzzles.csv
-
-          echo "Bundled puzzles: $(($(wc -l < app/src/main/assets/puzzles.csv)-1))"
-
-      - name: Download bundled chess rules engine
+      - name: Fix offline database and board
+        working-directory: app/src/main/assets
         run: |
-          curl -fL --retry 3 \
-            https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js \
-            -o app/src/main/assets/chess.min.js
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js -o chess.min.js
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          csv = Path("puzzles.csv").read_text()
+          assert len(csv.splitlines()) >= 100001
+
+          js = Path("app.js").read_text()
+          old = "fetch('puzzles.csv').then(r=>r.text())"
+          assert old in js, "Unexpected app.js version"
+
+          js = js.replace(old, "Promise.resolve(window.puzzleData)")
+          js = js.replace("b[r][c]", "b[7-r][c]")
+          js = js.replace("===0?'light':'dark'", "===0?'dark':'light'")
+
+          Path("app.js").write_text(js)
+          Path("database.js").write_text(
+              "window.puzzleData=" + json.dumps(csv) + ";"
+          )
+
+          html = Path("index.html").read_text()
+          tag = '<script src="app.js"></script>'
+          assert tag in html
+          html = html.replace(
+              tag,
+              '<script src="database.js"></script>' + tag
+          )
+          Path("index.html").write_text(html)
+
+          print("100000 puzzles ready!")
+          PY
+
+          node --check app.js
+          node --check database.js
+
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Build APK
         run: gradle :app:assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: Mars-Chess-APK
+          name: Mars-Chess-100000
           path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
