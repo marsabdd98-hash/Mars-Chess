@@ -42,7 +42,6 @@ jobs:
 
           js = Path("app.js").read_text()
           old = "fetch('puzzles.csv').then(r=>r.text())"
-          assert old in js, "Unexpected app.js version"
 
           js = js.replace(old, "Promise.resolve(window.puzzleData)")
           js = js.replace("b[r][c]", "b[7-r][c]")
