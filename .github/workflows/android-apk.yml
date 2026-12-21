@@ -1,0 +1,67 @@
+
+name: Build Mars Chess APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Create assets directory
+        run: mkdir -p app/src/main/assets
+
+      - name: Prepare offline puzzle database (100,000 puzzles)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd
+
+          curl -fL --retry 3 \
+            https://database.lichess.org/lichess_db_puzzle.csv.zst \
+            -o /tmp/lichess-puzzles.csv.zst
+
+          zstd -d -f /tmp/lichess-puzzles.csv.zst \
+            -o /tmp/lichess-puzzles.csv
+
+          head -n 100001 /tmp/lichess-puzzles.csv \
+            > app/src/main/assets/puzzles.csv
+
+          echo "Bundled puzzles: $(($(wc -l < app/src/main/assets/puzzles.csv)-1))"
+
+      - name: Download bundled chess rules engine
+        run: |
+          curl -fL --retry 3 \
+            https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js \
+            -o app/src/main/assets/chess.min.js
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mars-Chess-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
