@@ -1,87 +1,485 @@
-name: Mars Chess + Tal
+name: Mars Chess 5.0 Voice
+
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Prepare offline modes
+
+      - name: Prepare offline chess and voice
         working-directory: app/src/main/assets
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng zstd
+
           curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js -o chess.min.js
+
           curl -fL --retry 3 https://database.lichess.org/lichess_db_puzzle.csv.zst -o /tmp/p.zst
+
           zstd -df /tmp/p.zst -o /tmp/p.csv
+
           python3 - <<'PY'
           from pathlib import Path
-          import json, random, itertools, os
+          import json
+          import random
+          import itertools
+          import os
+          import base64
+          import subprocess
+          import wave
+
           with open('/tmp/p.csv') as f:
               header = next(f)
               base = list(itertools.islice(f, 100000))
+
               custom = Path(os.environ['GITHUB_WORKSPACE'])/'tal.csv'
+
               if custom.exists():
                   tal = custom.read_text().splitlines(True)[1:]
               else:
                   tal = []
+
                   for line in f:
                       a = line.split(',')
                       tags = set(a[7].split())
-                      if 'sacrifice' not in tags or not tags.intersection('mate kingsideAttack queensideAttack exposedKing doubleCheck'.split()):
+
+                      if 'sacrifice' not in tags:
                           continue
+
+                      if not tags.intersection('mate kingsideAttack queensideAttack exposedKing doubleCheck'.split()):
+                          continue
+
                       if int(a[5]) >= 80 and int(a[6]) >= 30 and len(a[2].split()) >= 6:
                           tal.append(line)
-                      if len(tal) == 10000: break
+
+                      if len(tal) == 10000:
+                          break
+
                   random.Random(43).shuffle(tal)
-          assert len(base)==100000 and len(tal)==10000
+
+          assert len(base)==100000
+          assert len(tal)==10000
+
           def pack(rows):
               return json.dumps(header+''.join(rows))
-          Path('database.js').write_text('window.puzzleData='+pack(base)+';window.talData='+pack(tal)+';')
+
+          Path('database.js').write_text(
+              'window.puzzleData='+pack(base)+
+              ';window.talData='+pack(tal)+';'
+          )
+
           html = Path('index.html').read_text()
+
           tag = '<script src="app.js"></script>'
+
           assert tag in html
-          Path('index.html').write_text(html.replace(tag,'<script src="database.js"></script>'+tag))
-          js = Path('app.js').read_text()
-          marker = 'puzzles = starterPuzzles.concat(extra);'
-          assert marker in js
-          code = """
-          const normal = starterPuzzles.concat(extra);
-          const tal = parseCSV(window.talData);
-          puzzles = normal;
-          const mode = document.createElement('button');
-          mode.className = 'btn primary';
-          mode.style.cssText = 'width:100%;margin-bottom:14px';
-          document.querySelector('.controls').prepend(mode);
-          function label(){
-            const names = {ru:['В стиле Таля','Обычные задачи'],en:['Tal style','Standard puzzles'],kz:['Таль стилі','Қалыпты есептер']}[lang];
-            mode.textContent = puzzles === normal ? '♞ '+names[0]+' · '+tal.length : '← '+names[1];
+
+          Path('index.html').write_text(
+              html.replace(
+                  tag,
+                  '<script src="database.js"></script>'+tag
+              )
+          )
+
+          p=Path('app.js')
+          a=p.read_text()
+
+          def cut(x,y,r=''):
+              global a
+              i=a.index(x)
+              a=a[:i]+r+a[a.index(y,i):]
+
+          cut('const titles=', 'const ranks=')
+
+          cut("text('career'", "text('prof'")
+
+          cut("$('career').disabled", "$('prof').disabled")
+
+          cut('if(mode===4){','load=()=>','};\n')
+
+          cut('if(mode===4&&','palettes.push(', '};\n')
+
+          cut('const oldSettings=', 'function profile3()')
+
+          a=a.replace('if(mode===4)v.n++;','')
+
+          a=a.replace("(v.cup<j*2?'disabled':'')","''")
+
+          a=a.replace('cup:0,n:0,list:[],','')
+
+          a=a.replace('const oldNext=next;','')
+
+          cut(
+              " '<button id=\"career\"",
+              " '<button id=\"prof\"",
+              """ '<button id="star" style="color:#ffda88">☆</button><button id="favs" style="flex:1">Избранное</button>'+\n"""
+          )
+
+          a=a.replace(
+              'if(ok&&step>0){',
+              'if(ok&&step>0){sayMove(game.history({verbose:true}).pop());'
+          )
+
+          a=a.replace(
+              'anim3=x.from+x.to;',
+              'anim3=x.from+x.to;sayMove(x);'
+          )
+
+          a=a.replace(
+              "function cancel(){",
+              "function cancel(){hush();"
+          )
+
+          a=a.replace(
+              '<button id="leave">',
+              '<button id="mic">🔊</button><button id="leave">'
+          )
+
+          a=a.replace(
+              "$('leave').onclick=leave;",
+              """$('leave').onclick=leave;
+          function labelMic(){
+            text('mic',v.voice?'🔊':'🔇');
           }
-          label();
-          $('langBtn').addEventListener('click',label);
-          mode.onclick = () => {
-            puzzles = puzzles === normal ? tal : normal;
-            label();
-            document.querySelector('[data-level="all"]').click();
-            updateStats();
+
+          labelMic();
+
+          $('mic').onclick=()=>{
+            toggleVoice();
+            labelMic();
+          };"""
+          )
+
+          a=a.replace(
+              'oldUI();',
+              'oldUI();stars();'
+          )
+
+          a=a[:a.rindex('enter(0);')]+"""
+
+          const clips=window.marsVoice;
+
+          let ctx,until=0,active=[];
+
+          function hush(){
+            active.forEach(x=>{
+              try{x.stop()}catch(e){}
+            });
+
+            active=[];
+            until=0;
+          }
+
+          function unlock(){
+            if(!v.voice)return;
+
+            ctx=ctx||new AudioContext();
+
+            if(ctx.state==='suspended'){
+              ctx.resume();
+            }
+          }
+
+          document.addEventListener(
+            'click',unlock,true
+          );
+
+          document.addEventListener(
+            'visibilitychange',()=>{
+              if(document.hidden)hush();
+            }
+          );
+
+          function speak(keys){
+            if(!v.voice||document.hidden)return;
+
+            try{
+              unlock();
+
+              if(until>ctx.currentTime+3){
+                hush();
+              }
+
+              for(const k of keys){
+                const raw=atob(clips[k]);
+
+                const pcm=new Int16Array(
+                  Uint8Array.from(
+                    raw,c=>c.charCodeAt(0)
+                  ).buffer
+                );
+
+                const b=ctx.createBuffer(
+                  1,pcm.length,22050
+                );
+
+                b.getChannelData(0).set(
+                  Float32Array.from(
+                    pcm,n=>n/32768
+                  )
+                );
+
+                const x=ctx.createBufferSource();
+
+                x.buffer=b;
+                x.playbackRate.value=v.speed||1;
+                x.connect(ctx.destination);
+
+                until=Math.max(
+                  until,ctx.currentTime+.01
+                );
+
+                x.start(until);
+
+                active.push(x);
+
+                x.onended=()=>{
+                  active=active.filter(y=>y!==x);
+                };
+
+                until+=
+                  b.duration/x.playbackRate.value+.025;
+              }
+            }catch(e){
+              text('warning','Ошибка озвучки');
+            }
+          }
+
+          function sayMove(m){
+            const a=m.flags.includes('k')?
+              ['short']:
+              m.flags.includes('q')?
+              ['long']:
+              [m.piece,m.to];
+
+            if(m.promotion){
+              a.push('promo',m.promotion);
+            }
+
+            if(m.san.includes('#')){
+              a.push('mate');
+            }else if(m.san.includes('+')){
+              a.push('check');
+            }
+
+            speak(a);
+          }
+
+          function toggleVoice(){
+            hush();
+
+            v.voice=!v.voice;
+
+            save();
+
+            speak(['q','a8']);
+          }
+
+          const previousSettings=settings;
+
+          settings=()=>{
+            previousSettings();
+
+            $('panel').querySelector('h3')
+            .insertAdjacentHTML(
+              'afterend',
+              '<p>Озвучка ходов · Русский</p>'+
+              '<div class="row">'+
+              '<button id="voice"></button>'+
+              '<button id="speed"></button>'+
+              '</div>'+
+              '<button class="close" id="sample">'+
+              '▶ Ферзь а8</button>'
+            );
+
+            text(
+              'voice',
+              v.voice?'Включена ✓':'Выключена'
+            );
+
+            text(
+              'speed',
+              'Темп ×'+(v.speed||1)
+            );
+
+            $('voice').onclick=()=>{
+              toggleVoice();
+              settings();
+            };
+
+            $('speed').onclick=()=>{
+              v.speed=v.speed===1.2?
+                0.85:v.speed===0.85?1:1.2;
+
+              save();
+              settings();
+            };
+
+            $('sample').onclick=()=>{
+              const old=v.voice;
+
+              v.voice=true;
+
+              hush();
+
+              speak(['q','a8']);
+
+              v.voice=old;
+            };
           };
+
+          $('settings').onclick=settings;
+
+          const fav=s.favorites||(s.favorites={});
+
+          function stars(){
+            text(
+              'star',
+              cur&&fav[cur.id]?'★':'☆'
+            );
+
+            $('star').disabled=!cur||playing;
+
+            text(
+              'favs',
+              mode===5?
+              '← Назад':
+              'Избранное · '+Object.keys(fav).length
+            );
+
+            $('favs').disabled=playing;
+
+            if(mode===5){
+              $('filters').hidden=true;
+            }
+          }
+
+          function favorites(){
+            pool=Object.values(fav);
+
+            if(!pool.length){
+              enter(0);
+              return;
+            }
+
+            mode=5;
+            i=0;
+            load();
+          }
+
+          $('star').onclick=()=>{
+            if(!cur||playing)return;
+
+            if(fav[cur.id]){
+              delete fav[cur.id];
+            }else{
+              fav[cur.id]=cur;
+            }
+
+            save();
+            stars();
+
+            if(mode===5)favorites();
+          };
+
+          $('favs').onclick=()=>{
+            if(mode===5)return enter(0);
+
+            if(!Object.keys(fav).length){
+              return text(
+                'message',
+                'Нажми ☆, чтобы сохранить задачу'
+              );
+            }
+
+            favorites();
+          };
+
+          enter(0);
+
+          })();
           """
-          Path('app.js').write_text(js.replace(marker,code,1))
+
+          words=dict(
+              k='король',
+              q='ферзь',
+              n='конь',
+              b='слон',
+              r='ладья',
+              p='пешка',
+              short='короткая рокировка',
+              long='длинная рокировка',
+              promo='превращение',
+              check='шах',
+              mate='мат'
+          )
+
+          for f,name in zip(
+              'abcdefgh',
+              'а бэ цэ дэ е эф жэ аш'.split()
+          ):
+              for i,n in enumerate(
+                  'один два три четыре пять шесть семь восемь'.split(),1
+              ):
+                  words[f+str(i)]=name+' '+n
+
+          clips={}
+
+          for k,w in words.items():
+              subprocess.run([
+                  'espeak-ng',
+                  '-v','ru+f3',
+                  '-s','155',
+                  '-z',
+                  '-w','/tmp/mars.wav',
+                  w
+              ],check=True)
+
+              with wave.open('/tmp/mars.wav') as f:
+                  assert f.getframerate()==22050
+                  assert f.getnframes()>500
+
+                  clips[k]=base64.b64encode(
+                      f.readframes(f.getnframes())
+                  ).decode()
+
+          p.write_text(
+              'window.marsVoice='+
+              json.dumps(clips)+';\n'+a
+          )
+
+          print("Mars Chess 5.0 ready")
+          print("Voice clips:",len(clips))
+          print("Career removed")
+          print("Favorites enabled")
           PY
+
           node --check app.js
           node --check database.js
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:assembleDebug
+
+      - name: Build Mars Chess 5.0
+        run: gradle :app:assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Mars-Chess-Tal
+          name: Mars-Chess-5-Voice
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
