@@ -527,6 +527,517 @@
     stats();
   });
 
+  const v=s.mars3||(s.mars3={
+ cup:0,n:0,list:[],name:'Mars',av:'♞',sound:true,
+ mates:0,q:0,peak:s.streak,days:s.days,
+ hist:[s.elo],last:[],sniper:false,metal:0
+});
+
+const titles=[
+ 'Чемпионат района',
+ 'Чемпионат области',
+ 'Чемпионат Казахстана',
+ 'Чемпионат Азии',
+ 'Турнир претендентов',
+ 'Чемпионат мира'
+];
+
+const prizes=[
+ 'Янтарь',
+ 'Бронза',
+ 'Мрамор',
+ 'Сапфир',
+ 'Золото',
+ 'Чемпион'
+];
+
+const bounds=[
+ 600,1000,1300,1600,1900,2200,2500,3100
+];
+
+const ranks=[
+ 'Новичок',
+ 'Любитель',
+ 'Разрядник',
+ 'Эксперт',
+ 'Кандидат в мастера',
+ 'Мастер',
+ 'Международный мастер',
+ 'Гроссмейстер',
+ 'Легенда'
+];
+
+const rank=()=>ranks[
+ [800,1200,1600,2000,2200,2400,2600,2800]
+ .filter(x=>s.elo>=x).length
+];
+
+const bar=document.createElement('div');
+
+bar.className='row';
+bar.style.marginBottom='9px';
+
+bar.innerHTML=
+ '<button id="career" style="flex:1;color:#ffda88"></button>'+
+ '<button id="prof">♞ Профиль</button>';
+
+$('modes').before(bar);
+
+const close3=()=>$('sheet').hidden=true;
+
+function panel3(html){
+ $('sheet').hidden=false;
+
+ $('panel').innerHTML=html+
+ '<button class="close primary" id="exit3">Закрыть</button>';
+
+ $('panel').scrollTop=0;
+ $('exit3').onclick=close3;
+}
+
+let audio3,anim3;
+
+function beep(notes){
+ if(!v.sound)return;
+
+ try{
+  audio3=audio3||new AudioContext();
+  audio3.resume();
+
+  notes.forEach((hz,j)=>{
+   let o=audio3.createOscillator();
+   let g=audio3.createGain();
+   let a=audio3.currentTime+j*.09;
+
+   o.frequency.value=hz;
+
+   g.gain.setValueAtTime(.09,a);
+   g.gain.exponentialRampToValueAtTime(.001,a+.14);
+
+   o.connect(g);
+   g.connect(audio3.destination);
+
+   o.start(a);
+   o.stop(a+.15);
+  });
+ }catch(e){}
+}
+
+const oldUI=ui;
+const oldNext=next;
+const oldWin=success;
+const oldFail=fail;
+const oldDraw=draw;
+const oldPlay=play;
+const oldLoad=load;
+
+ui=()=>{
+ oldUI();
+
+ text('career','🏆 Карьера · '+v.cup+'/6');
+ text('prof',v.av+' Профиль');
+
+ $('career').disabled=playing;
+ $('prof').disabled=playing;
+
+ if(mode===4){
+  $('filters').hidden=true;
+  $('hint').hidden=true;
+  $('next').hidden=!done;
+
+  text(
+   'career',
+   titles[v.cup]+
+   (i===11?' · Босс':' · '+i+'/10')
+  );
+ }
+};
+
+load=()=>{
+ step=0;
+ anim3=null;
+ oldLoad();
+};
+
+play=m=>{
+ const ok=oldPlay(m);
+
+ if(ok&&step>0){
+  anim3=m;
+
+  beep(
+   game.in_checkmate()?
+   [523,659,784,1046]:
+   game.in_check()?
+   [460,690]:
+   game.history().slice(-1)[0].includes('x')?
+   [210,145]:[330]
+  );
+ }
+
+ return ok;
+};
+
+draw=()=>{
+ oldDraw();
+
+ const cell=sq=>document.querySelector(
+  '[data-sq="'+sq+'"]'
+ );
+
+ if(v.metal){
+  const colors=[
+   '',
+   '#884422',
+   '#123c87',
+   '#482c55'
+  ];
+
+  document.querySelectorAll('#board svg')
+  .forEach(el=>{
+   const g=el.querySelector('g');
+
+   if(g.getAttribute('fill')==='#20272b'){
+    g.setAttribute('fill',colors[v.metal]);
+   }else if(v.metal===3){
+    g.setAttribute('fill','#ffd373');
+   }
+  });
+ }
+
+ if(!anim3)return;
+
+ let a=cell(anim3.slice(0,2));
+ let b=cell(anim3.slice(2,4));
+
+ anim3=null;
+
+ if(!a||!b)return;
+
+ const el=b.querySelector('svg');
+
+ if(el&&el.animate){
+  el.style.zIndex=3;
+
+  el.animate([
+   {
+    transform:'translate('+
+    (a.offsetLeft-b.offsetLeft)+'px,'+
+    (a.offsetTop-b.offsetTop)+'px)'
+   },
+   {
+    transform:'none'
+   }
+  ],180);
+ }
+};
+
+function graph3(){
+ if(v.hist[v.hist.length-1]!==s.elo){
+  v.hist.push(s.elo);
+  v.hist=v.hist.slice(-50);
+ }
+}
+
+fail=skip=>{
+ oldFail(skip);
+
+ graph3();
+ save();
+
+ if(!skip){
+  beep([155,105]);
+
+  if(v.vib&&navigator.vibrate){
+   navigator.vibrate(45);
+  }
+ }
+};
+
+success=()=>{
+ if(done)return;
+
+ const before=rank();
+
+ oldWin();
+
+ graph3();
+
+ const clean=!dirty&&!help;
+
+ if(!clean)s.streak=0;
+
+ v.peak=Math.max(v.peak,s.streak);
+ v.days=Math.max(v.days,s.days);
+
+ v.last.push(+clean);
+ v.last=v.last.slice(-100);
+
+ if(
+  v.last.length===100&&
+  v.last.reduce((a,b)=>a+b,0)>=96
+ ){
+  v.sniper=true;
+ }
+
+ if(clean&&game.in_checkmate()){
+  v.mates++;
+ }
+
+ const h=game.history({verbose:true});
+
+ if(
+  clean&&h.some((m,j)=>
+   j%2===1&&
+   m.piece==='q'&&
+   m.captured!=='q'&&
+   h[j+1]?.captured==='q'&&
+   h[j+1].to===m.to
+  )
+ ){
+  v.q++;
+ }
+
+ if(mode===4)v.n++;
+
+ save();
+ ui();
+
+ if(before!==rank()){
+  text('message','★ '+rank());
+ }
+
+ if(mode===4&&v.n===11){
+  v.n=0;
+  v.list=[];
+  v.cup++;
+
+  save();
+
+  beep([392,494,587,784,988]);
+
   enter(0);
+  map3(true);
+ }
+};
+
+function start3(){
+ const k=v.cup;
+
+ if(k>=6)return;
+
+ if(!v.list.length){
+  const a=[];
+  const b=[];
+
+  for(const x of decks[0]){
+   if(typeof x!=='string')continue;
+
+   const r=+x.split(',',4)[3];
+
+   if(r>=bounds[k]&&r<bounds[k+1]){
+    a.push(x);
+   }
+
+   if(r>=bounds[k+1]&&r<bounds[k+2]){
+    b.push(x);
+   }
+  }
+
+  if(a.length<10||!b.length){
+   text('message','База не загружена');
+   close3();
+   return;
+  }
+
+  const take=z=>unpack(
+   z.splice(
+    Math.floor(Math.random()*z.length),1
+   )[0]
+  );
+
+  v.list=Array.from(
+   {length:10},
+   ()=>take(a)
+  );
+
+  v.list.push(take(b));
+
+  save();
+ }
+
+ close3();
+
+ mode=4;
+ pool=v.list;
+ i=v.n;
+
+ load();
+}
+
+next=()=>{
+ if(mode===4){
+  start3();
+ }else{
+  oldNext();
+ }
+};
+
+function map3(win=false){
+ panel3(
+  '<h3>🏆 '+
+  (win?'Кубок завоёван!':'Карьера')+
+  '</h3>'+
+
+  (win?
+  '<b>Награда — '+prizes[v.cup-1]+'</b>':
+  '')+
+
+  '<p>10 задач и босс. Без подсказок. Ошибся — попробуй снова.</p>'+
+
+  titles.map((x,j)=>
+   '<p>'+
+   (j<v.cup?'🏆':j===v.cup?'▶':'🔒')+
+   ' '+x+
+   '<br><small>'+
+   bounds[j]+'–'+(bounds[j+1]-1)+
+   ' · '+prizes[j]+
+   '</small></p>'
+  ).join('')+
+
+  (v.cup<6?
+   '<button class="primary" id="go3">Играть · '+
+   v.n+'/10</button>':
+   '<h3>Чемпион мира!</h3>')
+ );
+
+ if($('go3')){
+  $('go3').onclick=start3;
+ }
+}
+
+$('career').onclick=()=>map3();
+
+palettes.push(
+ ['#ffe6ba','#a76533'],
+ ['#ecf4ef','#56736b'],
+ ['#ffedac','#94632f']
+);
+
+const oldSettings=settings;
+
+settings=()=>{
+ oldSettings();
+
+ $('panel').querySelectorAll('[data-color]')
+ .forEach(b=>{
+  if(+b.dataset.color>=4){
+   b.hidden=v.cup<2*(+b.dataset.color)-7;
+  }
+ });
+};
+
+$('settings').onclick=settings;
+
+function profile3(){
+ const lo=Math.min(...v.hist);
+ const hi=Math.max(...v.hist);
+
+ const pts=v.hist.map((n,j)=>[
+  5+285*j/Math.max(1,v.hist.length-1),
+  52-45*(n-lo)/Math.max(1,hi-lo)
+ ].join(',')).join(' ');
+
+ const medals=[
+  ['Рижский волшебник',v.q,100],
+  ['Бессмертный',v.peak,50],
+  ['Снайпер',+v.sniper,1],
+  ['Одержимый',v.days,30],
+  ['Машина',s.solved,10000],
+  ['Убийца королей',v.mates,1000]
+ ];
+
+ panel3(
+  '<h3>'+v.av+' '+rank()+
+  ' · '+s.elo+'</h3>'+
+
+  '<input id="nick3" maxlength="22" style="width:90%;padding:10px;font-size:16px">'+
+
+  '<p>'+
+  [...'♞♛♜♚♝'].map(x=>
+   '<button data-av="'+x+'">'+x+'</button>'
+  ).join(' ')+
+  '</p>'+
+
+  '<svg style="width:100%" viewBox="0 0 300 60">'+
+  '<polyline points="'+pts+
+  '" fill="none" stroke="#c3f678" stroke-width="3"/>'+
+  '</svg>'+
+
+  '<h3>Достижения</h3>'+
+
+  medals.map(([n,a,b])=>
+   '<p>'+
+   (a>=b?'🏅':'☆')+
+   ' '+n+' · '+a+'/'+b+
+   '</p>'
+  ).join('')+
+
+  '<button id="snd">Звук '+
+  (v.sound?'✓':'–')+
+  '</button> '+
+
+  '<button id="vib">Вибрация '+
+  (v.vib?'✓':'–')+
+  '</button>'+
+
+  '<p>Фигуры</p>'+
+
+  ['Обычные','Бронза','Сапфир','Чемпион']
+  .map((x,j)=>
+   '<button data-metal="'+j+'" '+
+   (v.cup<j*2?'disabled':'')+
+   '>'+x+'</button>'
+  ).join(' ')
+ );
+
+ $('nick3').value=v.name;
+
+ $('nick3').oninput=e=>{
+  v.name=e.target.value;
+  save();
+ };
+
+ $('snd').onclick=()=>{
+  v.sound=!v.sound;
+  save();
+  beep([523]);
+  profile3();
+ };
+
+ $('vib').onclick=()=>{
+  v.vib=!v.vib;
+  save();
+  profile3();
+ };
+
+ $('panel').querySelectorAll('[data-av],[data-metal]')
+ .forEach(b=>b.onclick=()=>{
+  if(b.dataset.av){
+   v.av=b.dataset.av;
+  }else{
+   v.metal=+b.dataset.metal;
+  }
+
+  save();
+  draw();
+  ui();
+  profile3();
+ });
+}
+
+$('prof').onclick=profile3;
+
+enter(0);
 
 })();
