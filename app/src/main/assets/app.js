@@ -1038,6 +1038,563 @@ function profile3(){
 
 $('prof').onclick=profile3;
 
+{
+const btn=document.createElement('button');
+btn.textContent='♟ Бот';
+btn.style.color='var(--lime)';
+bar.append(btn);
+
+const main=document.querySelector('main');
+const box=document.createElement('main');
+
+box.hidden=true;
+main.before(box);
+
+const levels=[
+ 'Вдвоём',
+ 'Новичок',
+ 'Любитель',
+ 'Клубный',
+ 'Эксперт',
+ 'Мастер'
+];
+
+const val={
+ p:100,
+ n:320,
+ b:330,
+ r:500,
+ q:900,
+ k:0
+};
+
+let B,P,seat,pick,job=0,thinking=false;
+
+const human=()=>!P.lv||B.turn()===P.color;
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+
+function setup(){
+ if(playing||busy)return;
+
+ panel3(
+  '<h3>♞ Играть партию</h3>'+
+  '<p>Соперник и цвет фигур</p>'+
+  '<div class="row">'+
+  '<select id="skill">'+
+  levels.map((x,j)=>
+   '<option value="'+j+'">'+x+'</option>'
+  ).join('')+
+  '</select>'+
+  '<select id="color">'+
+  '<option value="w">Белые</option>'+
+  '<option value="b">Чёрные</option>'+
+  '<option value="r">Случайно</option>'+
+  '</select></div>'+
+  '<p>Новая партия заменит сохранённую. Рейтинг задач не меняется.</p>'+
+  (s.bot?
+   '<button id="resume" class="primary close">Продолжить · '+
+   levels[s.bot.lv]+'</button>':
+   '')+
+  '<button class="close" id="begin">Новая партия</button>'
+ );
+
+ $('skill').value=s.bot?s.bot.lv:2;
+ $('color').value=s.bot?s.bot.color:'w';
+
+ if($('resume')){
+  $('resume').onclick=()=>openGame(s.bot);
+ }
+
+ $('begin').onclick=()=>{
+  let c=$('color').value;
+
+  openGame({
+   lv:+$('skill').value,
+   color:c==='r'?rand(['w','b']):c,
+   m:[]
+  });
+ };
+}
+
+btn.onclick=setup;
+
+function openGame(data){
+ B=new Chess();
+ P=data;
+
+ for(const m of P.m){
+  if(!B.move(m)){
+   text('resume','Ошибка записи');
+   return;
+  }
+ }
+
+ close3();
+
+ s.bot=P;
+ save();
+
+ seat=P.color;
+ pick=null;
+
+ main.hidden=true;
+ $('board').id='puzzleBoard';
+
+ box.hidden=false;
+
+ box.innerHTML=`
+ <header>
+  <b><i>♞</i>MARS <em>CHESS</em></b>
+  <button id="leave">← Меню</button>
+ </header>
+
+ <div class="row">
+  <b id="whose"></b>
+  <small id="opponent"></small>
+ </div>
+
+ <div style="margin:12px 0" id="board"></div>
+
+ <div id="info"
+ style="min-height:36px;color:var(--lime)"
+ role="status"></div>
+
+ <div class="acts">
+  <button id="undo">↶ Отмена</button>
+  <button id="idea">Совет</button>
+  <button id="flip">⇅ Доска</button>
+ </div>
+
+ <p id="moves"
+ style="overflow:auto;max-height:88px;line-height:1.7">
+ </p>
+
+ <div class="row">
+  <small id="balance"></small>
+  <button id="again">Новая партия</button>
+ </div>`;
+
+ text('opponent',levels[P.lv]);
+
+ $('leave').onclick=leave;
+
+ $('again').onclick=()=>{
+  leave();
+  setup();
+ };
+
+ $('flip').onclick=()=>{
+  seat=seat==='w'?'b':'w';
+  paint();
+ };
+
+ $('undo').onclick=()=>{
+  cancel();
+
+  do{
+   B.undo();
+   P.m.pop();
+  }while(P.m.length&&!human());
+
+  pick=null;
+
+  save();
+  refresh();
+ };
+
+ $('idea').onclick=()=>think(true);
+
+ $('board').onclick=e=>{
+  const el=e.target.closest('[data-sq]');
+
+  if(!el||thinking||!human()||B.game_over()){
+   return;
+  }
+
+  let to=el.dataset.sq;
+  let p=B.get(to);
+
+  if(p&&p.color===B.turn()){
+   pick=pick===to?null:to;
+   paint();
+   return;
+  }
+
+  if(!pick)return;
+
+  let from=pick;
+
+  let options=B.moves({
+   square:from,
+   verbose:true
+  }).filter(x=>x.to===to);
+
+  if(!options.length){
+   text('info','Так ходить нельзя');
+   return;
+  }
+
+  if(options.length===1){
+   return put(options[0]);
+  }
+
+  panel3(
+   '<h3>Превращение пешки</h3>'+
+   '<div class="row">'+
+   options.map((m,j)=>
+    '<button data-prom="'+j+'">'+
+    icon({
+     color:B.turn(),
+     type:m.promotion
+    })+
+    '</button>'
+   ).join('')+
+   '</div>'
+  );
+
+  $('panel').querySelectorAll('[data-prom]')
+  .forEach(x=>x.onclick=()=>{
+   close3();
+   put(options[x.dataset.prom]);
+  });
+ };
+
+ window.scrollTo(0,0);
+ refresh();
+}
+
+function cancel(){
+ job++;
+ thinking=false;
+}
+
+function leave(){
+ cancel();
+
+ box.hidden=true;
+ box.innerHTML='';
+
+ $('puzzleBoard').id='board';
+ main.hidden=false;
+}
+
+function paint(){
+ const prev=[
+  game,side,sel,help,last,anim3
+ ];
+
+ const m=P.m[P.m.length-1];
+
+ game=B;
+ side=seat;
+ sel=pick;
+ help=0;
+ last=m?m.from+m.to:null;
+
+ try{
+  draw();
+ }finally{
+  [game,side,sel,help,last,anim3]=prev;
+ }
+
+ anim3=null;
+}
+
+function refresh(){
+ paint();
+
+ const over=B.game_over();
+ const white=B.turn()==='w';
+
+ const turn=white?
+ 'Ход белых':'Ход чёрных';
+
+ text(
+  'whose',
+  over?'Партия окончена':turn
+ );
+
+ text(
+  'info',
+  B.in_checkmate()?
+   (white?
+    'Мат! Чёрные победили':
+    'Мат! Белые победили'):
+  B.in_stalemate()?
+   'Пат. Ничья':
+  over?
+   'Ничья':
+  B.in_check()?
+   'Шах!':turn
+ );
+
+ $('undo').disabled=
+ P.m.length<(!P.lv||P.color==='w'?1:2);
+
+ $('idea').disabled=over||!human();
+
+ text(
+  'moves',
+  B.history().map((m,j)=>
+   (j%2?'':(j/2+1)+'. ')+m
+  ).join('  ')
+ );
+
+ $('moves').scrollTop=$('moves').scrollHeight;
+
+ let diff=B.board().flat().reduce(
+  (n,p)=>p?
+   n+(p.color==='w'?1:-1)*val[p.type]:
+   n,
+  0
+ );
+
+ text(
+  'balance',
+  diff?
+  (diff>0?'Белые +':'Чёрные +')+
+  (Math.abs(diff)/100).toFixed(1):
+  'Материал равен'
+ );
+
+ if(!over&&!human()){
+  think(false);
+ }
+}
+
+function put(m){
+ const x=B.move(m);
+
+ if(!x)return;
+
+ P.m.push({
+  from:x.from,
+  to:x.to,
+  promotion:x.promotion
+ });
+
+ save();
+
+ pick=null;
+ anim3=x.from+x.to;
+
+ beep(
+  B.in_checkmate()?
+  [523,659,784]:
+  B.in_check()?
+  [550,740]:
+  x.captured?
+  [220,150]:
+  [320]
+ );
+
+ refresh();
+}
+
+async function think(hint){
+ if(thinking||B.game_over())return;
+
+ const id=++job;
+ const l=hint?5:P.lv;
+
+ thinking=true;
+
+ $('idea').disabled=true;
+
+ text(
+  'info',
+  hint?'Ищу ход…':'Бот думает…'
+ );
+
+ const pause=ms=>new Promise(
+  r=>setTimeout(r,ms)
+ );
+
+ await pause(180);
+
+ if(id!==job)return;
+
+ const C=new Chess(B.fen());
+
+ const moves=C.moves({
+  verbose:true
+ });
+
+ let best=rand(moves);
+
+ let cut=performance.now()+
+ [0,0,200,500,1000,1900][l];
+
+ let slice=performance.now();
+ let nodes=0;
+
+ function evalPos(){
+  let n=0;
+
+  C.board().forEach((row,r)=>
+   row.forEach((p,f)=>{
+    if(!p)return;
+
+    const center=
+     7-Math.abs(f-3.5)-Math.abs(r-3.5);
+
+    const up=p.color==='w'?7-r:r;
+
+    let bonus=
+     p.type==='p'?
+      up*7+center*3:
+     p.type==='k'?
+      (up===0&&(f===6||f===2)?
+       45:-center*5):
+     center*(
+      p.type==='n'?9:
+      p.type==='b'?6:2
+     );
+
+    n+=(val[p.type]+bonus)*
+    (p.color===C.turn()?1:-1);
+   })
+  );
+
+  return n;
+ }
+
+ function order(m){
+  return (
+   (m.san.includes('#')?50000:0)+
+   (m.promotion?val[m.promotion]:0)+
+   (m.captured?
+    10*val[m.captured]-val[m.piece]:
+    0)+
+   (m.san.includes('+')?40:0)
+  );
+ }
+
+ async function search(d,a,b,ply){
+  if(++nodes%12===0){
+
+   if(performance.now()-slice>24){
+    await pause(0);
+    slice=performance.now();
+   }
+
+   if(id!==job||performance.now()>cut){
+    throw 'stop';
+   }
+  }
+
+  if(!d)return evalPos();
+
+  let list=C.moves({
+   verbose:true
+  });
+
+  if(!list.length){
+   return C.in_check()?
+   -50000+ply:0;
+  }
+
+  list.sort((x,y)=>order(y)-order(x));
+
+  for(const m of list){
+   if(m.san.includes('#')){
+    return 50000-ply;
+   }
+
+   C.move(m);
+
+   let n;
+
+   try{
+    n=-await search(
+     d-1,-b,-a,ply+1
+    );
+   }finally{
+    C.undo();
+   }
+
+   if(n>a)a=n;
+   if(a>=b)break;
+  }
+
+  return a;
+ }
+
+ try{
+  for(let depth=1;depth<l;depth++){
+
+   let score=-1e6;
+   let choice=best;
+
+   moves.sort((a,b)=>
+    (b===best?1e5:order(b))-
+    (a===best?1e5:order(a))
+   );
+
+   for(const m of moves){
+
+    if(m.san.includes('#')){
+     best=m;
+     throw 'stop';
+    }
+
+    C.move(m);
+
+    let n;
+
+    try{
+     n=-await search(
+      depth-1,-1e6,-score,1
+     );
+    }finally{
+     C.undo();
+    }
+
+    if(depth===1){
+     n+=Math.random()*(l===2?85:8);
+    }
+
+    if(n>score){
+     score=n;
+     choice=m;
+    }
+   }
+
+   best=choice;
+  }
+ }catch(e){
+  if(e!=='stop')console.warn(e);
+ }
+
+ if(id!==job)return;
+
+ thinking=false;
+
+ if(hint){
+  pick=best.from;
+
+  paint();
+
+  $('board')
+  .querySelector('[data-sq="'+best.to+'"]')
+  .classList.add('tip');
+
+  text(
+   'info',
+   'Совет: '+best.from+
+   ' → '+best.to+
+   ' · '+best.san
+  );
+
+  $('idea').disabled=false;
+
+ }else{
+  put(best);
+ }
+}
+
+}
+
 enter(0);
 
 })();
